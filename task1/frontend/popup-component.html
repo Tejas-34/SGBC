@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Draggable Resizable Popup - Project Manager</title>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=Crimson+Pro:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0e17;
+            --bg-secondary: #141922;
+            --accent-primary: #00ff88;
+            --accent-secondary: #00d4ff;
+            --text-primary: #e8eaed;
+            --text-secondary: #9ca3af;
+            --border-color: #2a3441;
+            --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.6);
+            --shadow-glow: 0 0 30px rgba(0, 255, 136, 0.15);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'IBM Plex Mono', monospace;
+            background: linear-gradient(135deg, #0a0e17 0%, #1a1f2e 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-primary);
+            position: relative;
+            overflow: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(0, 255, 136, 0.08) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(0, 212, 255, 0.08) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .trigger-container {
+            position: relative;
+            z-index: 1;
+            text-align: center;
+        }
+
+        .open-popup-btn {
+            font-family: 'IBM Plex Mono', monospace;
+            font-weight: 600;
+            font-size: 16px;
+            padding: 18px 48px;
+            background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
+            color: var(--bg-primary);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 20px rgba(0, 255, 136, 0.3);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .open-popup-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            transition: left 0.5s;
+        }
+
+        .open-popup-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(0, 255, 136, 0.5);
+        }
+
+        .open-popup-btn:hover::before {
+            left: 100%;
+        }
+
+        .open-popup-btn:active {
+            transform: translateY(0);
+        }
+
+        .popup-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(10, 14, 23, 0.85);
+            backdrop-filter: blur(8px);
+            display: none;
+            z-index: 999;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        .popup-overlay.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+
+        @keyframes popupAppear {
+            from {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.9);
+            }
+            to {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+        }
+
+        .popup {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 900px;
+            height: 600px;
+            min-width: 500px;
+            min-height: 400px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            box-shadow: var(--shadow-lg), var(--shadow-glow);
+            z-index: 1000;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+            animation: popupAppear 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .popup.active {
+            display: flex;
+        }
+
+        .popup-header {
+            background: linear-gradient(135deg, #1a1f2e 0%, #141922 100%);
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border-color);
+            cursor: move;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            user-select: none;
+            position: relative;
+        }
+
+        .popup-header::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--accent-primary), transparent);
+            opacity: 0.3;
+        }
+
+        .popup-header:active {
+            cursor: grabbing;
+        }
+
+        .popup-title {
+            font-family: 'Crimson Pro', serif;
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .popup-title::before {
+            content: '▸';
+            color: var(--accent-primary);
+            font-size: 20px;
+        }
+
+        .close-btn {
+            width: 32px;
+            height: 32px;
+            background: transparent;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            transition: all 0.2s;
+        }
+
+        .close-btn:hover {
+            background: rgba(255, 59, 48, 0.15);
+            border-color: #ff3b30;
+            color: #ff3b30;
+            transform: rotate(90deg);
+        }
+
+        .popup-body {
+            flex: 1;
+            padding: 24px;
+            overflow-y: auto;
+            overflow-x: auto;
+        }
+
+        .popup-body::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        .popup-body::-webkit-scrollbar-track {
+            background: var(--bg-primary);
+            border-radius: 4px;
+        }
+
+        .popup-body::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+
+        .popup-body::-webkit-scrollbar-thumb:hover {
+            background: var(--accent-primary);
+        }
+
+        .controls-section {
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .create-btn {
+            font-family: 'IBM Plex Mono', monospace;
+            font-weight: 600;
+            font-size: 14px;
+            padding: 12px 24px;
+            background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
+            color: var(--bg-primary);
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .create-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 255, 136, 0.4);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        .loading::after {
+            content: '...';
+            animation: dots 1.5s infinite;
+        }
+
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60%, 100% { content: '...'; }
+        }
+
+        .error-message {
+            background: rgba(255, 59, 48, 0.1);
+            border: 1px solid rgba(255, 59, 48, 0.3);
+            border-radius: 8px;
+            padding: 16px;
+            color: #ff6b6b;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+
+        .projects-table {
+            width: 100%;
+            min-width: 800px;
+            border-collapse: separate;
+            border-spacing: 0;
+            background: var(--bg-primary);
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .projects-table thead {
+            background: linear-gradient(135deg, #1a1f2e 0%, #141922 100%);
+        }
+
+        .projects-table th {
+            padding: 16px;
+            text-align: left;
+            font-weight: 600;
+            color: var(--accent-primary);
+            text-transform: uppercase;
+            font-size: 12px;
+            letter-spacing: 1.2px;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        .projects-table td {
+            padding: 16px;
+            color: var(--text-primary);
+            border-bottom: 1px solid var(--border-color);
+            font-size: 14px;
+        }
+
+        .projects-table tbody tr {
+            transition: background 0.2s;
+        }
+
+        .projects-table tbody tr:hover {
+            background: rgba(0, 255, 136, 0.05);
+        }
+
+        .projects-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .delete-btn {
+            padding: 6px 12px;
+            background: transparent;
+            border: 1px solid rgba(255, 59, 48, 0.5);
+            color: #ff6b6b;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 12px;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .delete-btn:hover {
+            background: rgba(255, 59, 48, 0.15);
+            border-color: #ff3b30;
+            color: #ff3b30;
+            transform: translateY(-1px);
+        }
+
+        .create-form {
+            background: var(--bg-primary);
+            padding: 24px;
+            border-radius: 8px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border-color);
+            display: none;
+        }
+
+        .create-form.active {
+            display: block;
+            animation: slideDown 0.3s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--accent-primary);
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-primary);
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 0 3px rgba(0, 255, 136, 0.1);
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 12px;
+        }
+
+        .submit-btn {
+            flex: 1;
+            padding: 12px;
+            background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
+            border: none;
+            border-radius: 6px;
+            color: var(--bg-primary);
+            font-family: 'IBM Plex Mono', monospace;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .submit-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 255, 136, 0.4);
+        }
+
+        .cancel-btn {
+            flex: 1;
+            padding: 12px;
+            background: transparent;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-secondary);
+            font-family: 'IBM Plex Mono', monospace;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .cancel-btn:hover {
+            border-color: var(--text-primary);
+            color: var(--text-primary);
+        }
+
+        /* Resize handles */
+        .resize-handle {
+            position: absolute;
+            background: transparent;
+            z-index: 10;
+        }
+
+        .resize-handle-top {
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 5px;
+            cursor: ns-resize;
+        }
+
+        .resize-handle-bottom {
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 5px;
+            cursor: ns-resize;
+        }
+
+        .resize-handle-left {
+            top: 0;
+            bottom: 0;
+            left: 0;
+            width: 5px;
+            cursor: ew-resize;
+        }
+
+        .resize-handle-right {
+            top: 0;
+            bottom: 0;
+            right: 0;
+            width: 5px;
+            cursor: ew-resize;
+        }
+
+        .resize-handle-corner {
+            bottom: 0;
+            right: 0;
+            width: 16px;
+            height: 16px;
+            cursor: nwse-resize;
+        }
+
+        .resize-handle-corner::after {
+            content: '';
+            position: absolute;
+            bottom: 4px;
+            right: 4px;
+            width: 8px;
+            height: 8px;
+            background: linear-gradient(135deg, transparent 0%, transparent 50%, var(--accent-primary) 50%, var(--accent-primary) 100%);
+            opacity: 0.5;
+        }
+
+        .no-projects {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-secondary);
+        }
+
+        .no-projects::before {
+            content: '◈';
+            display: block;
+            font-size: 48px;
+            color: var(--border-color);
+            margin-bottom: 16px;
+        }
+    </style>
+</head>
+<body>
+    <div class="trigger-container">
+        <button class="open-popup-btn" id="openPopupBtn">Open Popup</button>
+    </div>
+
+    <div class="popup-overlay" id="popupOverlay"></div>
+
+    <div class="popup" id="popup">
+        <div class="popup-header" id="popupHeader">
+            <div class="popup-title">Project Manager</div>
+            <button class="close-btn" id="closeBtn">✖</button>
+        </div>
+        <div class="popup-body" id="popupBody">
+            <div class="controls-section">
+                <div></div>
+                <button class="create-btn" id="createBtn">+ Create Project</button>
+            </div>
+
+            <div class="create-form" id="createForm">
+                <form id="projectForm">
+                    <div class="form-group">
+                        <label for="name">Project Name</label>
+                        <input type="text" id="name" name="name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="description">Description</label>
+                        <textarea id="description" name="description" required></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="project_type">Project Type</label>
+                        <input type="text" id="project_type" name="project_type" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="group_id">Group ID</label>
+                        <input type="text" id="group_id" name="group_id" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="creator_id">Creator ID</label>
+                        <input type="text" id="creator_id" name="creator_id" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="ontology">Ontology</label>
+                        <input type="text" id="ontology" name="ontology" required>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="submit-btn">Submit</button>
+                        <button type="button" class="cancel-btn" id="cancelBtn">Cancel</button>
+                    </div>
+                </form>
+            </div>
+
+            <div id="projectsContainer">
+                <div class="loading">Loading projects</div>
+            </div>
+        </div>
+
+        <!-- Resize handles -->
+        <div class="resize-handle resize-handle-top" data-direction="top"></div>
+        <div class="resize-handle resize-handle-bottom" data-direction="bottom"></div>
+        <div class="resize-handle resize-handle-left" data-direction="left"></div>
+        <div class="resize-handle resize-handle-right" data-direction="right"></div>
+        <div class="resize-handle resize-handle-corner" data-direction="corner"></div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://127.0.0.1:5000';
+        const MIN_WIDTH = 300;
+        const MIN_HEIGHT = 200;
+
+        // Elements
+        const openPopupBtn = document.getElementById('openPopupBtn');
+        const popupOverlay = document.getElementById('popupOverlay');
+        const popup = document.getElementById('popup');
+        const popupHeader = document.getElementById('popupHeader');
+        const closeBtn = document.getElementById('closeBtn');
+        const createBtn = document.getElementById('createBtn');
+        const createForm = document.getElementById('createForm');
+        const projectForm = document.getElementById('projectForm');
+        const cancelBtn = document.getElementById('cancelBtn');
+        const projectsContainer = document.getElementById('projectsContainer');
+
+        // State
+        let isDragging = false;
+        let isResizing = false;
+        let currentResizeDirection = null;
+        let startX = 0;
+        let startY = 0;
+        let startLeft = 0;
+        let startTop = 0;
+        let startWidth = 0;
+        let startHeight = 0;
+
+        // Open popup
+        openPopupBtn.addEventListener('click', () => {
+            popupOverlay.classList.add('active');
+            popup.classList.add('active');
+            loadProjects();
+        });
+
+        // Close popup
+        function closePopup() {
+            popupOverlay.classList.remove('active');
+            popup.classList.remove('active');
+            createForm.classList.remove('active');
+            projectForm.reset();
+        }
+
+        closeBtn.addEventListener('click', closePopup);
+        popupOverlay.addEventListener('click', closePopup);
+
+        // Show/hide create form
+        createBtn.addEventListener('click', () => {
+            createForm.classList.toggle('active');
+            if (createForm.classList.contains('active')) {
+                document.getElementById('name').focus();
+            }
+        });
+
+        cancelBtn.addEventListener('click', () => {
+            createForm.classList.remove('active');
+            projectForm.reset();
+        });
+
+        // Dragging functionality
+        popupHeader.addEventListener('mousedown', (e) => {
+            if (e.target === closeBtn || e.target.closest('.close-btn')) return;
+            
+            isDragging = true;
+            const rect = popup.getBoundingClientRect();
+            startX = e.clientX - rect.left;
+            startY = e.clientY - rect.top;
+            
+            popup.style.transition = 'none';
+        });
+
+        // Resizing functionality
+        const resizeHandles = document.querySelectorAll('.resize-handle');
+        resizeHandles.forEach(handle => {
+            handle.addEventListener('mousedown', (e) => {
+                e.stopPropagation();
+                isResizing = true;
+                currentResizeDirection = handle.dataset.direction;
+                
+                const rect = popup.getBoundingClientRect();
+                startX = e.clientX;
+                startY = e.clientY;
+                startLeft = rect.left;
+                startTop = rect.top;
+                startWidth = rect.width;
+                startHeight = rect.height;
+                
+                popup.style.transition = 'none';
+            });
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (isDragging) {
+                const newLeft = e.clientX - startX;
+                const newTop = e.clientY - startY;
+                
+                // Keep popup within window bounds
+                const maxLeft = window.innerWidth - popup.offsetWidth;
+                const maxTop = window.innerHeight - popup.offsetHeight;
+                
+                const boundedLeft = Math.max(0, Math.min(newLeft, maxLeft));
+                const boundedTop = Math.max(0, Math.min(newTop, maxTop));
+                
+                popup.style.left = boundedLeft + 'px';
+                popup.style.top = boundedTop + 'px';
+                popup.style.transform = 'none';
+            }
+            
+            if (isResizing) {
+                const deltaX = e.clientX - startX;
+                const deltaY = e.clientY - startY;
+                
+                let newWidth = startWidth;
+                let newHeight = startHeight;
+                let newLeft = startLeft;
+                let newTop = startTop;
+                
+                switch (currentResizeDirection) {
+                    case 'top':
+                        newHeight = startHeight - deltaY;
+                        newTop = startTop + deltaY;
+                        break;
+                    case 'bottom':
+                        newHeight = startHeight + deltaY;
+                        break;
+                    case 'left':
+                        newWidth = startWidth - deltaX;
+                        newLeft = startLeft + deltaX;
+                        break;
+                    case 'right':
+                        newWidth = startWidth + deltaX;
+                        break;
+                    case 'corner':
+                        newWidth = startWidth + deltaX;
+                        newHeight = startHeight + deltaY;
+                        break;
+                }
+                
+                // Enforce minimum dimensions
+                if (newWidth < MIN_WIDTH) {
+                    newWidth = MIN_WIDTH;
+                    if (currentResizeDirection === 'left') {
+                        newLeft = startLeft + startWidth - MIN_WIDTH;
+                    }
+                }
+                if (newHeight < MIN_HEIGHT) {
+                    newHeight = MIN_HEIGHT;
+                    if (currentResizeDirection === 'top') {
+                        newTop = startTop + startHeight - MIN_HEIGHT;
+                    }
+                }
+                
+                // Keep within window bounds
+                if (newLeft < 0) {
+                    newWidth += newLeft;
+                    newLeft = 0;
+                }
+                if (newTop < 0) {
+                    newHeight += newTop;
+                    newTop = 0;
+                }
+                if (newLeft + newWidth > window.innerWidth) {
+                    newWidth = window.innerWidth - newLeft;
+                }
+                if (newTop + newHeight > window.innerHeight) {
+                    newHeight = window.innerHeight - newTop;
+                }
+                
+                popup.style.width = newWidth + 'px';
+                popup.style.height = newHeight + 'px';
+                popup.style.left = newLeft + 'px';
+                popup.style.top = newTop + 'px';
+                popup.style.transform = 'none';
+            }
+        });
+
+        document.addEventListener('mouseup', () => {
+            if (isDragging || isResizing) {
+                popup.style.transition = '';
+            }
+            isDragging = false;
+            isResizing = false;
+            currentResizeDirection = null;
+        });
+
+        // API Functions
+        async function loadProjects() {
+            projectsContainer.innerHTML = '<div class="loading">Loading projects</div>';
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/projects`);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const projects = await response.json();
+                displayProjects(projects);
+            } catch (error) {
+                projectsContainer.innerHTML = `
+                    <div class="error-message">
+                        Failed to load projects: ${error.message}
+                        <br><small>Make sure the API server is running on ${API_BASE_URL}</small>
+                    </div>
+                `;
+            }
+        }
+
+        function displayProjects(projects) {
+            if (!projects || projects.length === 0) {
+                projectsContainer.innerHTML = `
+                    <div class="no-projects">
+                        No projects found. Create your first project!
+                    </div>
+                `;
+                return;
+            }
+            
+            const tableHTML = `
+                <table class="projects-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Name</th>
+                            <th>Description</th>
+                            <th>Type</th>
+                            <th>Group ID</th>
+                            <th>Creator ID</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${projects.map(project => `
+                            <tr>
+                                <td>${project.id || 'N/A'}</td>
+                                <td>${escapeHtml(project.name || '')}</td>
+                                <td>${escapeHtml(project.description || '')}</td>
+                                <td>${escapeHtml(project.project_type || '')}</td>
+                                <td>${escapeHtml(project.group_id || '')}</td>
+                                <td>${escapeHtml(project.creator_id || '')}</td>
+                                <td>
+                                    <button class="delete-btn" onclick="deleteProject(${project.id})">Delete</button>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+            
+            projectsContainer.innerHTML = tableHTML;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        async function deleteProject(id) {
+            if (!confirm('Are you sure you want to delete this project?')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/projects/${id}`, {
+                    method: 'DELETE'
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                await loadProjects();
+            } catch (error) {
+                alert(`Failed to delete project: ${error.message}`);
+            }
+        }
+
+        // Create project
+        projectForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = new FormData(projectForm);
+            const projectData = {
+                name: formData.get('name'),
+                description: formData.get('description'),
+                project_type: formData.get('project_type'),
+                group_id: formData.get('group_id'),
+                creator_id: formData.get('creator_id'),
+                ontology: formData.get('ontology')
+            };
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/projects`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(projectData)
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                projectForm.reset();
+                createForm.classList.remove('active');
+                await loadProjects();
+            } catch (error) {
+                alert(`Failed to create project: ${error.message}`);
+            }
+        });
+
+        // Make deleteProject globally available
+        window.deleteProject = deleteProject;
+    </script>
+</body>
+</html>
